@@ -8,6 +8,6 @@
     "run_worker_first": ["/webhook", "/setup"]
   },
   "kv_namespaces": [
-    { "binding": "SETTINGS" }
+    { "binding": "SETTINGS", "id": "2e8448f74c1643bda1824e78ab8e513e" }
   ]
 }
