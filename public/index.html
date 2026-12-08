@@ -143,7 +143,7 @@ function boot(C){Q=C.q;TD=C.td;WYR=C.wyr;WHO=C.who;QS=C.qs;render()}
  if(tg&&tg.initData){try{tg.ready();tg.expand();document.documentElement.dataset.theme=tg.colorScheme||"light"}catch(e){}}
  $("#view").textContent="Загрузка…";
  if(window.__CONTENT__)return boot(window.__CONTENT__);
- fetch("content.json").then(function(r){return r.json()}).then(boot).catch(function(){$("#view").textContent="Не удалось загрузить content.json. Он должен лежать рядом с index.html."})})();
+ fetch("content.json?v="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).then(boot).catch(function(e){$("#view").textContent="Не удалось загрузить данные: "+(e&&e.message?e.message:e)})})();
 </script>
 </body>
 </html>
