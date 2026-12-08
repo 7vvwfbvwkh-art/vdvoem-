@@ -1,1 +1,149 @@
-
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Вдвоём — игры, вопросы и квесты</title>
+<meta name="claude:search" content="Приложение для двоих: карточки с вопросами, «Правда или действие», «Что выберешь?», «Кто из нас?» и мини-квесты. Работает для друзей и для пары, у пары есть отдельный режим 18+ с подтверждением, как мини-приложение Telegram, ходы чередуются между двумя игроками. Похоже на игры-разговоры и карточные наборы для свиданий.">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&family=Unbounded:wght@500;700&display=swap">
+<style>
+:root{--bg:#f5f1fb;--surf:#fff;--ink:#251f3a;--mute:#6d6785;--line:#e0d9ee;--acc:#5b3fd1;--accInk:#fff;--soft:#e9e3fb;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root[data-aud="p"]{--acc:#d6336c;--soft:#fde4ed}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#16132a;--surf:#201c38;--ink:#efeafb;--mute:#a49dc0;--line:#352f55;--acc:#9b83ff;--accInk:#16132a;--soft:#2c2650}
+:root:not([data-theme="light"])[data-aud="p"]{--acc:#ff7aa5;--soft:#3d2140}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#16132a;--surf:#201c38;--ink:#efeafb;--mute:#a49dc0;--line:#352f55;--acc:#9b83ff;--accInk:#16132a;--soft:#2c2650}
+:root[data-theme="dark"][data-aud="p"]{--acc:#ff7aa5;--soft:#3d2140}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.5 Onest,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+.app{max-width:520px;margin:0 auto;padding:16px 16px 96px}
+h1{font:700 22px/1.1 Unbounded,Onest,system-ui,sans-serif;margin:4px 0 14px;letter-spacing:-.01em}
+.seg{display:flex;background:var(--soft);border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:transparent;color:var(--mute);font:500 15px Onest,system-ui,sans-serif;padding:10px;border-radius:10px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--acc);color:var(--accInk);font-weight:700}
+.names{display:flex;gap:8px;margin:10px 0 6px}
+.names input{flex:1;min-width:0;border:1px solid var(--line);background:var(--surf);color:var(--ink);border-radius:12px;padding:10px 12px;font:inherit}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;margin:0 -16px;padding-left:16px;padding-right:16px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--surf);color:var(--ink);padding:8px 14px;border-radius:999px;font:500 14px Onest,system-ui,sans-serif;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.turn{margin:16px 0 8px;color:var(--mute);font-size:14px;min-height:21px}
+.turn b{color:var(--acc)}
+.card{width:100%;min-height:290px;border:0;border-radius:28px;background:var(--acc);color:var(--accInk);padding:28px 24px;text-align:left;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;font-family:inherit;box-shadow:0 10px 0 -4px var(--soft),0 12px 0 -4px var(--line)}
+.card .tag{font-size:14px;opacity:.8}
+.card .txt{font:700 24px/1.25 Unbounded,Onest,system-ui,sans-serif;margin:18px 0;overflow-wrap:anywhere}
+.card.sm .txt{font-size:19px}
+.card .hint{font-size:14px;opacity:.8}
+.card.flip{animation:fl .32s ease}
+@keyframes fl{from{transform:rotateX(60deg) scale(.96);opacity:.3}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.card.flip{animation:none}}
+.two{display:grid;gap:10px;margin-top:4px}
+.opt{border:2px solid var(--acc);background:var(--surf);color:var(--ink);border-radius:20px;padding:18px;font:500 18px/1.3 Onest,system-ui,sans-serif;text-align:left;cursor:pointer}
+.opt:active,.opt.on{background:var(--acc);color:var(--accInk)}
+.or{text-align:center;color:var(--mute);font-size:14px}
+.row{display:flex;gap:10px;margin-top:14px}
+.btn{flex:1;border:0;border-radius:16px;padding:15px;font:700 16px Onest,system-ui,sans-serif;background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.alt{background:var(--soft);color:var(--ink)}
+.quest{background:var(--surf);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:12px}
+.quest h3{margin:0 0 2px;font:700 17px/1.25 Unbounded,Onest,system-ui,sans-serif}
+.quest p{margin:0 0 10px;color:var(--mute);font-size:14px}
+.step{display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);cursor:pointer;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--ink);font:inherit;text-align:left}
+.box{flex:none;width:24px;height:24px;border-radius:8px;border:2px solid var(--acc);display:grid;place-items:center;font-size:15px;color:var(--accInk)}
+.step.done .box{background:var(--acc)}
+.step.done span.t{text-decoration:line-through;color:var(--mute)}
+.bar{height:6px;background:var(--soft);border-radius:6px;overflow:hidden;margin-bottom:6px}
+.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .25s}
+.win{color:var(--acc);font-weight:700;font-size:14px;margin-top:8px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--surf);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:2px;z-index:5}
+nav button{flex:1;max-width:100px;border:0;background:none;color:var(--mute);font:500 11px Onest,system-ui,sans-serif;padding:6px 2px;border-radius:12px;cursor:pointer}
+nav button b{display:block;font-size:22px;line-height:1.2;font-weight:400}
+nav button[aria-current="true"]{color:var(--acc);background:var(--soft);font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+:root[data-hot="1"]{--acc:#c2153f;--soft:#fbdde5}
+@media (prefers-color-scheme:dark){:root[data-hot="1"]:not([data-theme="light"]){--acc:#ff5577;--soft:#43182b}}
+:root[data-theme="dark"][data-hot="1"]{--acc:#ff5577;--soft:#43182b}
+.hotbtn{width:100%;margin:6px 0 0;border:1px dashed var(--acc);background:transparent;color:var(--acc);border-radius:12px;padding:10px;font:500 14px Onest,system-ui,sans-serif;cursor:pointer}
+.hotbtn.on{background:var(--acc);color:var(--accInk);border-style:solid}
+.gate{margin-top:8px;background:var(--surf);border:1px solid var(--acc);border-radius:16px;padding:14px}
+.gate p{margin:0;font-size:14px}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Вдвоём</h1>
+  <div class="seg" id="aud" role="group" aria-label="Для кого"><button data-a="f">Для друзей</button><button data-a="p">Для пары</button></div>
+  <div class="names"><input id="n1" placeholder="Имя 1" maxlength="16" aria-label="Имя первого игрока"><input id="n2" placeholder="Имя 2" maxlength="16" aria-label="Имя второго игрока"></div>
+  <div id="hot"></div>
+  <div id="view"></div>
+</div>
+<nav id="nav"></nav>
+<script>
+var Q,TD,WYR,WHO,QS;
+var $=function(s){return document.querySelector(s)};
+var S={aud:"f",mode:"q",cat:0,card:null,turn:0,done:{},hot:false,gate:false};
+try{var sv=JSON.parse(localStorage.getItem("vd")||"{}");if(sv.aud)S.aud=sv.aud;if(sv.done)S.done=sv.done;if(sv.hot&&sv.aud==="p")S.hot=true;}catch(e){}
+function save(){try{localStorage.setItem("vd",JSON.stringify({aud:S.aud,done:S.done,hot:S.hot}))}catch(e){}}
+var decks={};
+function shuf(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function draw(key,arr){var d=decks[key];if(!d||!d.length)d=decks[key]=shuf(arr);return d.pop()}
+function mine(w){return w==="x"?(S.aud==="p"&&S.hot):w.indexOf(S.aud)>-1}
+function pool(o){return (o.fp||[]).concat(o[S.aud]||[]).concat(S.aud==="p"&&S.hot?(o.x||[]):[])}
+function buzz(){try{window.Telegram.WebApp.HapticFeedback.impactOccurred("light")}catch(e){}}
+function names(){var a=$("#n1").value.trim()||"Игрок 1",b=$("#n2").value.trim()||"Игрок 2";return [a,b]}
+function turnLine(){var n=names()[S.turn%2];var el=$("#turn");if(el){el.textContent="";el.append("Ходит: ");var b=document.createElement("b");b.textContent=n;el.append(b)}}
+function next(){S.turn++;turnLine()}
+function cardHTML(tag,txt,hint,sm){return '<button class="card flip'+(sm?' sm':'')+'" id="card"><span class="tag">'+tag+'</span><span class="txt">'+txt+'</span><span class="hint">'+hint+'</span></button>'}
+function showCard(tag,txt,hint,fn){var v=$("#stage");v.innerHTML=cardHTML(tag,txt,hint,txt.length>70);$("#card").onclick=function(){buzz();fn()}}
+var MODES=[["q","💬","Вопросы"],["t","🎭","Правда/действие"],["w","⚖️","Что выберешь"],["h","👆","Кто из нас"],["z","🧭","Квесты"]];
+function nav(){$("#nav").innerHTML=MODES.map(function(m){return '<button data-m="'+m[0]+'"'+(S.mode===m[0]?' aria-current="true"':'')+'><b>'+m[1]+'</b>'+m[2]+'</button>'}).join("");
+ $("#nav").querySelectorAll("button").forEach(function(b){b.onclick=function(){S.mode=b.dataset.m;render()}})}
+function render(){
+ document.documentElement.dataset.aud=S.aud;document.documentElement.dataset.hot=(S.aud==="p"&&S.hot)?"1":"0";hotBar();
+ $("#aud").querySelectorAll("button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.a===S.aud)});
+ nav();var v=$("#view");v.innerHTML="";
+ if(S.mode==="q")qView(v);else if(S.mode==="t")tView(v);else if(S.mode==="w")wView(v);else if(S.mode==="h")hView(v);else zView(v);
+ window.scrollTo(0,0)}
+function head(){return '<div class="turn" id="turn"></div><div id="stage"></div>'}
+function qView(v){
+ var cats=Q.filter(function(c){return mine(c.w)});if(S.cat>=cats.length)S.cat=0;
+ v.innerHTML='<div class="chips">'+cats.map(function(c,i){return '<button class="chip" data-i="'+i+'" aria-pressed="'+(i===S.cat)+'">'+c.n+'</button>'}).join("")+'</div>'+head();
+ v.querySelectorAll(".chip").forEach(function(b){b.onclick=function(){S.cat=+b.dataset.i;qView(v)}});
+ var c=cats[S.cat];turnLine();
+ var go=function(){showCard(c.n,draw("q"+c.n,c.l),"Нажми для следующего вопроса",function(){next();go()})};
+ showCard(c.n,"Ответьте по очереди. Нажми, чтобы вытянуть карточку","Нажми, чтобы начать",go)}
+function tView(v){v.innerHTML=head()+'<div class="row"><button class="btn" id="bt">Правда</button><button class="btn" id="bd">Действие</button></div>';turnLine();
+ var tx=function(k,l){var s=draw("t"+k,pool(TD[k]));showCard(l,s,"Выполнено? Нажми, чтобы передать ход",function(){next();$("#stage").innerHTML=cardHTML("Выбери","Правда или действие?","Кнопки ниже",0)})};
+ $("#stage").innerHTML=cardHTML("Твой ход","Правда или действие?","Выбери кнопкой ниже",0);
+ $("#bt").onclick=function(){tx("t","Правда")};$("#bd").onclick=function(){tx("d","Действие")}}
+function wView(v){v.innerHTML=head();turnLine();var arr=pool(WYR);
+ var go=function(){var p=draw("w"+S.aud,arr);var st=$("#stage");
+  st.innerHTML='<div class="two"><button class="opt" data-k="0">'+p[0]+'</button><div class="or">или</div><button class="opt" data-k="1">'+p[1]+'</button></div><div class="row"><button class="btn alt" id="nx">Следующий вопрос</button></div>';
+  st.querySelectorAll(".opt").forEach(function(b){b.onclick=function(){st.querySelectorAll(".opt").forEach(function(x){x.classList.remove("on")});b.classList.add("on")}});
+  $("#nx").onclick=function(){next();go()}};go()}
+function hView(v){v.innerHTML=head();turnLine();
+ var go=function(){showCard("Покажите пальцем на счёт три",draw("h",pool(WHO)),"Нажми для следующего вопроса",function(){next();go()})};go()}
+function hotBar(){var h=$("#hot");
+ if(S.aud!=="p"){h.innerHTML="";return}
+ if(S.hot){h.innerHTML='<button class="hotbtn on" id="hb">🔥 Режим 18+ включён. Нажмите, чтобы выключить</button>';$("#hb").onclick=function(){setHot(false)}}
+ else if(S.gate){h.innerHTML='<div class="gate"><p>Раздел для взрослых пар. Подтвердите, что вам обоим есть 18 лет и вы оба согласны играть. Любой вопрос или задание можно пропустить без объяснений.</p><div class="row"><button class="btn" id="hy">Нам есть 18, продолжаем</button><button class="btn alt" id="hn">Не сейчас</button></div></div>';$("#hy").onclick=function(){S.gate=false;setHot(true)};$("#hn").onclick=function(){S.gate=false;hotBar()}}
+ else{h.innerHTML='<button class="hotbtn" id="hb">🔥 Включить режим 18+</button>';$("#hb").onclick=function(){S.gate=true;hotBar()}}}
+function setHot(v){S.hot=v;S.cat=0;decks={};save();render()}
+function zView(v){var list=QS.map(function(q,i){return {q:q,i:i}}).filter(function(o){return mine(o.q.w)});
+ v.innerHTML='<div class="turn">Отмечайте шаги по мере выполнения</div>'+list.map(function(o){var q=o.q,n=0;
+  var steps=q.s.map(function(s,j){var k=o.i+":"+j,d=!!S.done[k];if(d)n++;return '<button class="step'+(d?' done':'')+'" data-k="'+k+'"><span class="box">'+(d?'✓':'')+'</span><span class="t">'+s+'</span></button>'}).join("");
+  return '<div class="quest"><h3>'+q.t+'</h3><p>'+q.d+'</p><div class="bar"><i style="width:'+(n/q.s.length*100)+'%"></i></div>'+steps+(n===q.s.length?'<div class="win">Квест пройден! Отличная работа.</div>':'')+'</div>'}).join("");
+ v.querySelectorAll(".step").forEach(function(b){b.onclick=function(){var k=b.dataset.k;if(S.done[k])delete S.done[k];else S.done[k]=1;save();zView(v)}})}
+$("#aud").querySelectorAll("button").forEach(function(b){b.onclick=function(){S.aud=b.dataset.a;if(S.aud!=="p"){S.hot=false;S.gate=false}decks={};save();render()}});
+["#n1","#n2"].forEach(function(s){$(s).addEventListener("input",turnLine)});
+function boot(C){Q=C.q;TD=C.td;WYR=C.wyr;WHO=C.who;QS=C.qs;render()}
+(function(){var tg=window.Telegram&&window.Telegram.WebApp;
+ if(tg&&tg.initData){try{tg.ready();tg.expand();document.documentElement.dataset.theme=tg.colorScheme||"light"}catch(e){}}
+ $("#view").textContent="Загрузка…";
+ if(window.__CONTENT__)return boot(window.__CONTENT__);
+ fetch("content.json").then(function(r){return r.json()}).then(boot).catch(function(){$("#view").textContent="Не удалось загрузить content.json. Он должен лежать рядом с index.html."})})();
+</script>
+</body>
+</html>
