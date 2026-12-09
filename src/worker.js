@@ -129,13 +129,13 @@ export default {
 };
 
 // Комната для игры с двух телефонов: одна комната = один Durable Object
-const fresh = () => ({ names: ["", ""], pids: ["", ""], mode: "f", hot: [false, false], q: null, td: null, w: null, z: {}, picks: [null, null] });
+const fresh = () => ({ names: ["", ""], pids: ["", ""], mode: "f", hot: [false, false], q: null, td: null, w: null, z: {}, picks: [null, null], chat: [], n: 0 });
 
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.s = fresh();
-    ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get("s")) || fresh(); });
+    ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get("s")) || fresh(); if (!this.s.chat) { this.s.chat = []; this.s.n = 0; } });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
@@ -161,7 +161,7 @@ export class Room extends DurableObject {
       if (a && a.slot !== undefined) on[a.slot] = true;
     }
     const both = s.picks[0] !== null && s.picks[1] !== null;
-    return { t: "state", names: s.names, mode: s.mode, hot: s.hot, q: s.q, td: s.td, w: s.w, z: s.z, on,
+    return { t: "state", names: s.names, mode: s.mode, hot: s.hot, q: s.q, td: s.td, w: s.w, z: s.z, chat: s.chat, on,
       picked: [s.picks[0] !== null, s.picks[1] !== null], reveal: both ? s.picks : null };
   }
 
@@ -191,6 +191,12 @@ export class Room extends DurableObject {
     if (!a || a.slot === undefined) return;
     if (m.t === "hot") s.hot[a.slot] = !!m.on;
     else if (m.t === "pick") s.picks[a.slot] = String(m.val).slice(0, 4);
+    else if (m.t === "chat") {
+      const x = String(m.text || "").trim().slice(0, 300);
+      if (!x) return;
+      s.chat.push({ id: ++s.n, s: a.slot, x, q: String(m.q || "").slice(0, 200), ts: Date.now() });
+      if (s.chat.length > 60) s.chat.shift();
+    }
     else if (m.t === "patch" && m.patch) {
       for (const k of ["mode", "q", "td", "w", "z"]) if (k in m.patch) s[k] = m.patch[k];
       if (s.mode !== "p") s.hot = [false, false];
