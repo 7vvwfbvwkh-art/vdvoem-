@@ -1,7 +1,8 @@
 import { Bot, InlineKeyboard, webhookCallback } from "grammy";
+import { DurableObject } from "cloudflare:workers";
 import C from "../public/content.json";
 
-let ENV, ORIGIN = "", bot;
+let ENV, ORIGIN = "", bot, BOTNAME = "";
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const hotOn = (s) => s.aud === "p" && s.hot;
@@ -41,8 +42,12 @@ function getBot(env) {
   bot = new Bot(env.BOT_TOKEN);
 
   bot.command("start", (ctx) => {
+    const m = /^r_([A-Z0-9]{4,8})$/.exec(ctx.match || "");
+    if (m)
+      return ctx.reply("Тебя зовут играть вдвоём! Нажми кнопку, чтобы войти в комнату " + m[1] + ".",
+        { reply_markup: new InlineKeyboard().webApp("🎲 Войти в комнату", ORIGIN + "/room?r=" + m[1]) });
     const k = new InlineKeyboard();
-    if (ctx.chat.type === "private") k.webApp("🎲 Открыть приложение", ORIGIN).row();
+    if (ctx.chat.type === "private") k.webApp("🎲 Открыть приложение", ORIGIN).row().webApp("👫 Играть с двух телефонов", ORIGIN + "/room").row();
     k.text("⚙️ Режим: друзья / пара / 18+", "m:open");
     return ctx.reply(
       "Привет! Я помогу провести время вдвоём: вопросы, «правда или действие», «что выберешь», квесты.\n\n" +
@@ -110,6 +115,90 @@ export default {
     if (url.pathname === "/webhook" && request.method === "POST")
       return webhookCallback(getBot(env), "cloudflare-mod", { secretToken: env.WEBHOOK_SECRET })(request);
 
+    const rm = /^\/room\/([A-Za-z0-9]{4,8})$/.exec(url.pathname);
+    if (rm && request.headers.get("Upgrade") === "websocket")
+      return env.ROOMS.get(env.ROOMS.idFromName(rm[1].toUpperCase())).fetch(request);
+
+    if (url.pathname === "/api/bot") {
+      try { if (!BOTNAME) BOTNAME = (await getBot(env).api.getMe()).username; } catch (e) {}
+      return Response.json({ username: BOTNAME });
+    }
+
     return env.ASSETS.fetch(request);
   },
 };
+
+// Комната для игры с двух телефонов: одна комната = один Durable Object
+const fresh = () => ({ names: ["", ""], pids: ["", ""], mode: "f", hot: [false, false], q: null, td: null, w: null, z: {}, picks: [null, null] });
+
+export class Room extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.s = fresh();
+    ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get("s")) || fresh(); });
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+
+  async fetch(req) {
+    if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
+    const [client, server] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async save() {
+    await this.ctx.storage.put("s", this.s);
+    await this.ctx.storage.setAlarm(Date.now() + 24 * 3600 * 1000); // комната живёт сутки после последнего хода
+  }
+
+  async alarm() { this.s = fresh(); await this.ctx.storage.deleteAll(); }
+
+  view(except) {
+    const s = this.s, on = [false, false];
+    for (const w of this.ctx.getWebSockets()) {
+      if (w === except) continue;
+      const a = w.deserializeAttachment();
+      if (a && a.slot !== undefined) on[a.slot] = true;
+    }
+    const both = s.picks[0] !== null && s.picks[1] !== null;
+    return { t: "state", names: s.names, mode: s.mode, hot: s.hot, q: s.q, td: s.td, w: s.w, z: s.z, on,
+      picked: [s.picks[0] !== null, s.picks[1] !== null], reveal: both ? s.picks : null };
+  }
+
+  broadcast(except) {
+    const v = this.view(except);
+    for (const w of this.ctx.getWebSockets()) {
+      if (w === except) continue;
+      const a = w.deserializeAttachment() || {};
+      try { w.send(JSON.stringify({ ...v, you: a.slot })); } catch (e) {}
+    }
+  }
+
+  async webSocketMessage(ws, raw) {
+    if (typeof raw !== "string" || raw.length > 20000) return;
+    let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const s = this.s;
+    if (m.t === "join") {
+      let slot = s.pids.indexOf(String(m.pid));
+      if (slot < 0) slot = s.pids.indexOf("");
+      if (slot < 0) { ws.send(JSON.stringify({ t: "full" })); ws.close(1000, "full"); return; }
+      s.pids[slot] = String(m.pid).slice(0, 40);
+      s.names[slot] = String(m.name || "Игрок " + (slot + 1)).slice(0, 16);
+      ws.serializeAttachment({ slot });
+      await this.save(); this.broadcast(); return;
+    }
+    const a = ws.deserializeAttachment();
+    if (!a || a.slot === undefined) return;
+    if (m.t === "hot") s.hot[a.slot] = !!m.on;
+    else if (m.t === "pick") s.picks[a.slot] = String(m.val).slice(0, 4);
+    else if (m.t === "patch" && m.patch) {
+      for (const k of ["mode", "q", "td", "w", "z"]) if (k in m.patch) s[k] = m.patch[k];
+      if (s.mode !== "p") s.hot = [false, false];
+      if (m.resetPicks) s.picks = [null, null];
+    } else return;
+    await this.save(); this.broadcast();
+  }
+
+  async webSocketClose(ws) { try { ws.close(); } catch (e) {} this.broadcast(ws); }
+  async webSocketError(ws) { this.broadcast(ws); }
+}
