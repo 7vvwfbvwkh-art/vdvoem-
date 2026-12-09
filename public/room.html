@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Вдвоём: онлайн</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&family=Unbounded:wght@500;700&display=swap">
+<style>
+:root{--bg:#16132a;--surf:#201c38;--ink:#efeafb;--mute:#a49dc0;--line:#352f55;--acc:#9b83ff;--accInk:#16132a;--soft:#2c2650;--ok:#5ad19a;color-scheme:dark}
+:root[data-mode="p"]{--acc:#ff7aa5;--soft:#3d2140}
+:root[data-theme="light"]{--bg:#f5f1fb;--surf:#fff;--ink:#251f3a;--mute:#6d6785;--line:#e0d9ee;--acc:#5b3fd1;--accInk:#fff;--soft:#e9e3fb;--ok:#1f9d63;color-scheme:light}
+:root[data-theme="light"][data-mode="p"]{--acc:#d6336c;--soft:#fde4ed}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.45 Onest,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;padding-bottom:env(safe-area-inset-bottom,0px)}
+.app{max-width:520px;margin:0 auto;padding:14px 16px 100px}
+h1{font:700 21px/1.1 Unbounded,Onest,system-ui,sans-serif;margin:4px 0 12px}
+button,input{font:inherit;color:inherit}
+.btn{border:0;border-radius:16px;padding:14px;font-weight:700;background:var(--ink);color:var(--bg);cursor:pointer;width:100%}
+.btn.alt{background:var(--soft);color:var(--ink)}
+.btn.acc{background:var(--acc);color:var(--accInk)}
+.btn:disabled{opacity:.45}
+.row{display:flex;gap:10px;margin-top:12px}
+.in{width:100%;border:1px solid var(--line);background:var(--surf);border-radius:14px;padding:13px;margin-bottom:10px}
+.panel{background:var(--surf);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:12px}
+.mute{color:var(--mute);font-size:14px}
+.code{font:700 30px/1 Unbounded,Onest,sans-serif;letter-spacing:.12em;margin:8px 0 12px;color:var(--acc)}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin-bottom:10px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:9px;background:var(--line);margin-right:5px}
+.dot.on{background:var(--ok)}
+.seg{display:flex;background:var(--soft);border-radius:14px;padding:4px;gap:4px;margin-bottom:10px}
+.seg button{flex:1;border:0;background:none;color:var(--mute);padding:9px;border-radius:10px;font-weight:500;cursor:pointer}
+.seg button.on{background:var(--acc);color:var(--accInk);font-weight:700}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 10px;padding:0 16px;scrollbar-width:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--surf);padding:8px 14px;border-radius:999px;font-weight:500;font-size:14px;cursor:pointer}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hotb{font-size:14px;margin-bottom:10px;border:1px solid var(--acc);background:none;border-radius:12px;padding:9px 12px;cursor:pointer;width:100%}
+.card{background:var(--acc);color:var(--accInk);border-radius:26px;padding:24px;min-height:210px;display:flex;flex-direction:column;justify-content:space-between;margin-bottom:12px}
+.card .tag{font-size:14px;opacity:.85}
+.card .txt{font:700 22px/1.25 Unbounded,Onest,sans-serif;margin:14px 0;overflow-wrap:anywhere}
+.card.sm .txt{font-size:18px}
+.opt{display:block;width:100%;text-align:left;border:2px solid var(--acc);background:var(--surf);border-radius:18px;padding:16px;margin-top:10px;font-weight:500;font-size:17px;cursor:pointer}
+.opt.me{background:var(--acc);color:var(--accInk)}
+.res{margin-top:12px;font-weight:700;color:var(--acc)}
+.quest h3{margin:0 0 2px;font:700 16px/1.25 Unbounded,Onest,sans-serif}
+.bar{height:6px;background:var(--soft);border-radius:6px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--acc)}
+.step{display:flex;gap:12px;align-items:flex-start;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:9px 0;text-align:left;cursor:pointer}
+.box{flex:none;width:24px;height:24px;border-radius:8px;border:2px solid var(--acc);display:grid;place-items:center;color:var(--accInk)}
+.step.d .box{background:var(--acc)}
+.step.d .t{text-decoration:line-through;color:var(--mute)}
+.warn{background:var(--soft);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:14px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--surf);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;border:0;background:none;color:var(--mute);font-size:11px;padding:6px 2px;border-radius:12px;cursor:pointer}
+nav button b{display:block;font-size:21px;font-weight:400}
+nav button.on{color:var(--acc);background:var(--soft);font-weight:700}
+a.lnk{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<div class="app"><h1>Вдвоём · онлайн</h1><div id="v"></div></div>
+<nav id="nav" hidden></nav>
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+var tg=window.Telegram&&window.Telegram.WebApp;
+var C=null,S=null,ws=null,room=null,tab="q",qc=0,gate=false,myPick=null,lastId=null,bot="",retry=0,hb=null,full=false;
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return null}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function rnd(a){return a[Math.floor(Math.random()*a.length)]}
+var tu=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
+var pid=tu?"tg"+tu.id:(ls("vd_pid")||(function(){var p=Math.random().toString(36).slice(2)+Date.now().toString(36);ls("vd_pid",p);return p})());
+function myName(){var i=$("#nm");return (i&&i.value.trim())||(tu&&tu.first_name)||ls("vd_name")||""}
+
+function theme(){var t=tg&&tg.initData?tg.colorScheme:(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");document.documentElement.dataset.theme=t}
+
+/* ---------- подключение ---------- */
+function connect(code){
+  room=code;full=false;ls("vd_room",code);
+  if(ws){ws.onclose=null;try{ws.close()}catch(e){}}
+  ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/room/"+code);
+  ws.onopen=function(){retry=0;send({t:"join",pid:pid,name:myName()});clearInterval(hb);hb=setInterval(function(){if(ws&&ws.readyState===1)ws.send("ping")},25000);render()};
+  ws.onmessage=function(e){var m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(m.t==="full"){full=true;room=null;ls("vd_room",null);lobby();return}
+    if(m.t==="state"){S=m;if(S.w&&S.w.id!==lastId){lastId=S.w.id;myPick=null}if(!S.w)myPick=null;render()}};
+  ws.onclose=function(){clearInterval(hb);if(room){render();setTimeout(function(){if(room&&(!ws||ws.readyState>1))connect(room)},Math.min(1000+retry++*1000,6000))}};
+}
+function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}
+function patch(p,reset){send({t:"patch",patch:p,resetPicks:!!reset})}
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&room&&(!ws||ws.readyState>1))connect(room)});
+
+/* ---------- данные ---------- */
+function hotOn(){return S&&S.mode==="p"&&S.hot[0]&&S.hot[1]}
+function okW(w){return w==="x"?hotOn():w.indexOf(S.mode)>-1}
+function pool(o){var r=(o.fp||[]).concat(o[S.mode]||[]);return hotOn()?r.concat(o.x||[]):r}
+function other(){return 1-S.you}
+function nm(i){return S.names[i]?esc(S.names[i]):"партнёр"}
+
+/* ---------- экраны ---------- */
+function lobby(){
+  S=null;$("#nav").hidden=true;
+  var saved=ls("vd_room");
+  $("#v").innerHTML='<div class="panel"><p style="margin-top:0">Играйте вместе, каждый у себя дома: одна комната, общие карточки, ответы открываются одновременно.</p>'+
+   (tu&&tu.first_name?'':'<input class="in" id="nm" maxlength="16" placeholder="Твоё имя" value="'+esc(ls("vd_name")||"")+'">')+
+   '<button class="btn acc" data-a="create">Создать комнату</button>'+
+   (saved?'<div class="row"><button class="btn alt" data-a="rejoin">Вернуться в комнату '+esc(saved)+'</button></div>':'')+'</div>'+
+   '<div class="panel"><div class="mute" style="margin-bottom:8px">Уже есть код?</div><input class="in" id="cd" maxlength="8" placeholder="Код комнаты" style="text-transform:uppercase"><button class="btn alt" data-a="join">Войти</button></div>'+
+   (full?'<div class="warn">В этой комнате уже двое.</div>':'')+'<a class="lnk" href="./">← Играть на одном телефоне</a>';
+}
+function topHTML(){
+  var o=other(),bar=(!ws||ws.readyState!==1)?'<div class="warn">Переподключаемся…</div>':'';
+  var h='<div class="top"><span>Комната <b>'+esc(room)+'</b></span><span><i class="dot'+(S.on[S.you]?' on':'')+'"></i>'+nm(S.you)+' &nbsp;<i class="dot'+(S.on[o]?' on':'')+'"></i>'+nm(o)+'</span></div>'+bar;
+  if(!S.on[o]) h+='<div class="panel"><div class="mute">'+(S.names[o]?nm(o)+' пока не в сети':'Ждём партнёра')+'. Отправьте приглашение или код:</div><div class="code">'+esc(room)+'</div><div class="row" style="margin-top:0"><button class="btn acc" data-a="invite">Пригласить</button><button class="btn alt" data-a="copy">Код</button></div></div>';
+  h+='<div class="seg"><button data-a="mode:f" class="'+(S.mode==="f"?'on':'')+'">Друзья</button><button data-a="mode:p" class="'+(S.mode==="p"?'on':'')+'">Пара</button></div>';
+  if(S.mode==="p"){
+    if(S.hot[S.you]) h+='<button class="hotb" data-a="hotoff">🔥 18+ '+(hotOn()?'включён':'ждём согласия: '+nm(o))+' (нажми, чтобы выключить)</button>';
+    else if(gate) h+='<div class="panel"><p style="margin-top:0;font-size:14px">Раздел 18+ только для взрослых и только по обоюдному согласию. Включается, когда согласятся оба. Любой вопрос можно пропустить, выключить режим можно в любой момент.</p><div class="row" style="margin-top:0"><button class="btn acc" data-a="hotok">Мне есть 18, согласен(на)</button><button class="btn alt" data-a="hotno">Не сейчас</button></div></div>';
+    else h+='<button class="hotb" data-a="hotask">🔥 Включить 18+'+(S.hot[o]?' ('+nm(o)+' уже согласен(на))':'')+'</button>';
+  }
+  return h;
+}
+function card(tag,txt){return '<div class="card'+(txt.length>70?' sm':'')+'"><span class="tag">'+tag+'</span><span class="txt">'+esc(txt)+'</span><span class="tag">&nbsp;</span></div>'}
+function turnTag(w){return w===S.you?'Твой ход':'Ход: '+nm(w)}
+
+function viewQ(){
+  var cats=C.q.filter(function(c){return okW(c.w)});if(qc>=cats.length)qc=0;
+  var h='<div class="chips">'+cats.map(function(c,i){return '<button class="chip'+(i===qc?' on':'')+'" data-a="cat:'+i+'">'+esc(c.n)+'</button>'}).join("")+'</div>';
+  h+=S.q&&S.q.text?card('Отвечает: '+(S.q.who===S.you?'ты':nm(S.q.who)),S.q.text):card('Вопросы','Нажмите «Вытянуть вопрос», и карточка появится у обоих');
+  return h+'<button class="btn" data-a="nextq">'+(S.q&&S.q.text?'Следующий вопрос':'Вытянуть вопрос')+'</button>';
+}
+function viewT(){
+  var t=S.td||{who:0},mine=t.who===S.you;
+  if(t.text) return card((t.k==="t"?'Правда':'Действие')+' · '+turnTag(t.who),t.text)+'<button class="btn" data-a="tddone">Готово, передать ход</button>';
+  return card(turnTag(t.who),mine?'Правда или действие?':'Ждём, пока '+nm(t.who)+' выберет')+
+   '<div class="row"><button class="btn acc" data-a="td:t"'+(mine?'':' disabled')+'>Правда</button><button class="btn acc" data-a="td:d"'+(mine?'':' disabled')+'>Действие</button></div>';
+}
+function viewW(){
+  var w=S.w,h='';
+  if(w){
+    var opts=w.k==="w"?[w.a,w.b]:[S.names[0]||"Игрок 1",S.names[1]||"Игрок 2"];
+    h+=card(w.k==="w"?'Что выберешь?':'Кто из нас? Показываем одновременно',w.k==="w"?'Выбери свой вариант':w.text);
+    if(S.reveal){
+      h+=[0,1].map(function(i){return '<div class="panel" style="margin-bottom:8px"><b>'+nm(i)+':</b> '+esc(w.k==="w"?opts[S.reveal[i]]:'указал(а) на '+opts[S.reveal[i]])+'</div>'}).join("");
+      h+='<div class="res">'+(S.reveal[0]===S.reveal[1]?(w.k==="w"?'Совпало! 🎉':'Вы указали на одного человека! 🎉'):'Мнения разошлись, самое время обсудить')+'</div>';
+    }else{
+      h+=opts.map(function(t,i){return '<button class="opt'+(myPick===String(i)?' me':'')+'" data-a="pick:'+i+'"'+(S.picked[S.you]?' disabled':'')+'>'+(w.k==="w"?esc(t):esc(t))+'</button>'}).join("");
+      h+='<div class="mute" style="margin-top:10px">'+(S.picked[S.you]?'Ответ принят. Ждём: '+nm(other())+'…':(S.picked[other()]?nm(other())+' уже ответил(а)':'Выбирайте, ответы откроются, когда ответят оба'))+'</div>';
+    }
+  }else h+=card('Выбор','Каждый отвечает втайне, а потом ответы открываются сразу у обоих');
+  return h+'<div class="row"><button class="btn alt" data-a="wnew:w">Что выберешь?</button><button class="btn alt" data-a="wnew:h">Кто из нас?</button></div>';
+}
+function viewZ(){
+  var z=S.z||{};
+  return C.qs.filter(function(q){return okW(q.w)}).map(function(q){
+    var i=C.qs.indexOf(q),n=0;
+    var st=q.s.map(function(s,j){var k=i+":"+j,d=!!z[k];if(d)n++;return '<button class="step'+(d?' d':'')+'" data-a="z:'+k+'"><span class="box">'+(d?'✓':'')+'</span><span class="t">'+esc(s)+'</span></button>'}).join("");
+    return '<div class="panel quest"><h3>'+esc(q.t)+'</h3><div class="mute">'+esc(q.d)+'</div><div class="bar"><i style="width:'+Math.round(n/q.s.length*100)+'%"></i></div>'+st+(n===q.s.length?'<div class="res">Квест пройден!</div>':'')+'</div>';
+  }).join("");
+}
+function render(){
+  if(!room)return;
+  if(!S){$("#v").innerHTML='<div class="panel">Подключаемся…</div>';return}
+  document.documentElement.dataset.mode=S.mode;
+  var body=tab==="q"?viewQ():tab==="t"?viewT():tab==="w"?viewW():viewZ();
+  $("#v").innerHTML=topHTML()+body+'<p><a class="lnk" href="#" data-a="leave">Выйти из комнаты</a></p>';
+  var n=$("#nav");n.hidden=false;
+  n.innerHTML=[["q","💬","Вопросы"],["t","🎭","Правда/действие"],["w","⚖️","Выбор"],["z","🧭","Квесты"]].map(function(x){return '<button data-a="tab:'+x[0]+'" class="'+(tab===x[0]?'on':'')+'"><b>'+x[1]+'</b>'+x[2]+'</button>'}).join("");
+}
+
+/* ---------- действия ---------- */
+function code(){var a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",r="";for(var i=0;i<5;i++)r+=a[Math.floor(Math.random()*a.length)];return r}
+function saveName(){var n=myName();if(n)ls("vd_name",n)}
+function invite(){
+  var link="https://t.me/"+bot+"?start=r_"+room;
+  if(bot&&tg&&tg.openTelegramLink){tg.openTelegramLink("https://t.me/share/url?url="+encodeURIComponent(link)+"&text="+encodeURIComponent("Играем вдвоём? Заходи в комнату "+room))}
+  else if(navigator.share){navigator.share({text:"Играем вдвоём? Код комнаты: "+room+(bot?" "+link:"")}).catch(function(){})}
+  else copyCode();
+}
+function copyCode(){try{navigator.clipboard.writeText(room)}catch(e){}}
+var A={
+  create:function(){saveName();connect(code())},
+  rejoin:function(){saveName();connect(ls("vd_room"))},
+  join:function(){var c=($("#cd").value||"").trim().toUpperCase();if(c.length>=4){saveName();connect(c)}},
+  invite:invite,copy:copyCode,
+  leave:function(){room=null;ls("vd_room",null);if(ws){ws.onclose=null;ws.close()}S=null;lobby()},
+  tab:function(v){tab=v;render()},
+  mode:function(v){patch({mode:v})},
+  hotask:function(){gate=true;render()},hotno:function(){gate=false;render()},
+  hotok:function(){gate=false;send({t:"hot",on:true})},hotoff:function(){send({t:"hot",on:false})},
+  cat:function(v){qc=+v;render()},
+  nextq:function(){var cats=C.q.filter(function(c){return okW(c.w)}),c=cats[qc]||cats[0],cur=S.q&&S.q.text,t,k=0;do{t=rnd(c.l)}while(t===cur&&k++<5);patch({q:{text:t,who:S.q?1-S.q.who:other()}})},
+  td:function(v){var o=C.td[v],l=pool(o);patch({td:{k:v,text:rnd(l),who:(S.td||{who:0}).who}})},
+  tddone:function(){patch({td:{k:null,text:null,who:1-(S.td||{who:0}).who}})},
+  wnew:function(v){var c={k:v,id:Date.now()+""};if(v==="w"){var p=rnd(pool(C.wyr));c.a=p[0];c.b=p[1]}else c.text=rnd(pool(C.who));patch({w:c},true)},
+  pick:function(v){if(S.picked[S.you])return;myPick=v;send({t:"pick",val:v});render()},
+  z:function(k){var z=Object.assign({},S.z||{});if(z[k])delete z[k];else z[k]=1;patch({z:z})}
+};
+document.addEventListener("click",function(e){
+  var b=e.target.closest("[data-a]");if(!b||b.disabled)return;
+  e.preventDefault();var p=b.dataset.a.split(":"),f=A[p[0]];if(f)f(p.slice(1).join(":"));
+});
+
+/* ---------- старт ---------- */
+theme();
+if(tg){try{tg.ready();tg.expand()}catch(e){}}
+fetch("/api/bot").then(function(r){return r.json()}).then(function(j){bot=j.username||""}).catch(function(){});
+fetch("content.json?v="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).then(function(c){
+  C=c;var r=(new URLSearchParams(location.search).get("r")||"").toUpperCase();
+  if(/^[A-Z0-9]{4,8}$/.test(r))connect(r);else lobby();
+}).catch(function(e){$("#v").textContent="Не удалось загрузить данные: "+(e&&e.message?e.message:e)});
+})();
+</script>
+</body>
+</html>
