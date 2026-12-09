@@ -106,24 +106,24 @@ function render(){
  nav();var v=$("#view");v.innerHTML="";
  if(S.mode==="q")qView(v);else if(S.mode==="t")tView(v);else if(S.mode==="w")wView(v);else if(S.mode==="h")hView(v);else zView(v);
  window.scrollTo(0,0)}
-function head(){return '<div class="turn" id="turn"></div><div id="stage"></div>'}
+function stageHTML(){return '<div class="turn" id="turn"></div><div id="stage"></div>'}
 function qView(v){
  var cats=Q.filter(function(c){return mine(c.w)});if(S.cat>=cats.length)S.cat=0;
- v.innerHTML='<div class="chips">'+cats.map(function(c,i){return '<button class="chip" data-i="'+i+'" aria-pressed="'+(i===S.cat)+'">'+c.n+'</button>'}).join("")+'</div>'+head();
+ v.innerHTML='<div class="chips">'+cats.map(function(c,i){return '<button class="chip" data-i="'+i+'" aria-pressed="'+(i===S.cat)+'">'+c.n+'</button>'}).join("")+'</div>'+stageHTML();
  v.querySelectorAll(".chip").forEach(function(b){b.onclick=function(){S.cat=+b.dataset.i;qView(v)}});
  var c=cats[S.cat];turnLine();
  var go=function(){showCard(c.n,draw("q"+c.n,c.l),"Нажми для следующего вопроса",function(){next();go()})};
  showCard(c.n,"Ответьте по очереди. Нажми, чтобы вытянуть карточку","Нажми, чтобы начать",go)}
-function tView(v){v.innerHTML=head()+'<div class="row"><button class="btn" id="bt">Правда</button><button class="btn" id="bd">Действие</button></div>';turnLine();
+function tView(v){v.innerHTML=stageHTML()+'<div class="row"><button class="btn" id="bt">Правда</button><button class="btn" id="bd">Действие</button></div>';turnLine();
  var tx=function(k,l){var s=draw("t"+k,pool(TD[k]));showCard(l,s,"Выполнено? Нажми, чтобы передать ход",function(){next();$("#stage").innerHTML=cardHTML("Выбери","Правда или действие?","Кнопки ниже",0)})};
  $("#stage").innerHTML=cardHTML("Твой ход","Правда или действие?","Выбери кнопкой ниже",0);
  $("#bt").onclick=function(){tx("t","Правда")};$("#bd").onclick=function(){tx("d","Действие")}}
-function wView(v){v.innerHTML=head();turnLine();var arr=pool(WYR);
+function wView(v){v.innerHTML=stageHTML();turnLine();var arr=pool(WYR);
  var go=function(){var p=draw("w"+S.aud,arr);var st=$("#stage");
   st.innerHTML='<div class="two"><button class="opt" data-k="0">'+p[0]+'</button><div class="or">или</div><button class="opt" data-k="1">'+p[1]+'</button></div><div class="row"><button class="btn alt" id="nx">Следующий вопрос</button></div>';
   st.querySelectorAll(".opt").forEach(function(b){b.onclick=function(){st.querySelectorAll(".opt").forEach(function(x){x.classList.remove("on")});b.classList.add("on")}});
   $("#nx").onclick=function(){next();go()}};go()}
-function hView(v){v.innerHTML=head();turnLine();
+function hView(v){v.innerHTML=stageHTML();turnLine();
  var go=function(){showCard("Покажите пальцем на счёт три",draw("h",pool(WHO)),"Нажми для следующего вопроса",function(){next();go()})};go()}
 function hotBar(){var h=$("#hot");
  if(S.aud!=="p"){h.innerHTML="";return}
