@@ -55,6 +55,13 @@ nav{position:fixed;left:0;right:0;bottom:0;background:var(--surf);border-top:1px
 nav button{flex:1;border:0;background:none;color:var(--mute);font-size:11px;padding:6px 2px;border-radius:12px;cursor:pointer}
 nav button b{display:block;font-size:21px;font-weight:400}
 nav button.on{color:var(--acc);background:var(--soft);font-weight:700}
+.say{display:flex;gap:8px;margin:10px 0 12px}.say .in{margin:0;flex:1}.say .btn{width:auto;padding:0 20px}
+.msgs{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.b{max-width:86%;padding:9px 13px;border-radius:16px;background:var(--surf);border:1px solid var(--line);align-self:flex-start;overflow-wrap:anywhere}
+.b.me{align-self:flex-end;background:var(--acc);color:var(--accInk);border-color:transparent}
+.b small{display:block;opacity:.7;font-size:12px;margin-bottom:2px}
+.b .qt{font-size:12px;opacity:.75;border-left:3px solid currentColor;padding-left:8px;margin-bottom:5px}
+.bd{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--acc);color:var(--accInk);font-style:normal;font-size:11px;line-height:18px;vertical-align:top;margin-left:2px}
 a.lnk{color:var(--mute);font-size:14px}
 </style>
 </head>
@@ -65,7 +72,7 @@ a.lnk{color:var(--mute);font-size:14px}
 (function(){
 var $=function(s){return document.querySelector(s)};
 var tg=window.Telegram&&window.Telegram.WebApp;
-var C=null,S=null,ws=null,room=null,tab="q",qc=0,gate=false,myPick=null,lastId=null,bot="",retry=0,hb=null,full=false;
+var C=null,S=null,ws=null,room=null,tab="q",qc=0,gate=false,myPick=null,lastId=null,bot="",retry=0,hb=null,full=false,seen=0;
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return null}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function rnd(a){return a[Math.floor(Math.random()*a.length)]}
@@ -77,7 +84,7 @@ function theme(){var t=tg&&tg.initData?tg.colorScheme:(matchMedia("(prefers-colo
 
 /* ---------- подключение ---------- */
 function connect(code){
-  room=code;full=false;ls("vd_room",code);
+  room=code;full=false;ls("vd_room",code);seen=+ls("vd_seen_"+code)||0;
   if(ws){ws.onclose=null;try{ws.close()}catch(e){}}
   ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/room/"+code);
   ws.onopen=function(){retry=0;send({t:"join",pid:pid,name:myName()});clearInterval(hb);hb=setInterval(function(){if(ws&&ws.readyState===1)ws.send("ping")},25000);render()};
@@ -123,15 +130,27 @@ function topHTML(){
 function card(tag,txt){return '<div class="card'+(txt.length>70?' sm':'')+'"><span class="tag">'+tag+'</span><span class="txt">'+esc(txt)+'</span><span class="tag">&nbsp;</span></div>'}
 function turnTag(w){return w===S.you?'Твой ход':'Ход: '+nm(w)}
 
+function bubbles(list,showQ){
+  if(!list.length)return '';
+  return '<div class="msgs">'+list.map(function(m){
+    var q=showQ&&m.q?'<div class="qt">'+esc(m.q.slice(0,90))+(m.q.length>90?'…':'')+'</div>':'';
+    return '<div class="b'+(m.s===S.you?' me':'')+'">'+(m.s===S.you?'':'<small>'+nm(m.s)+'</small>')+q+esc(m.x)+'</div>';
+  }).join("")+'</div>';
+}
+function sayBox(ph){return '<div class="say"><input class="in" id="ci" maxlength="300" placeholder="'+ph+'" autocomplete="off"><button class="btn acc" data-a="say" aria-label="Отправить">➤</button></div>'}
+function answers(q){return bubbles(S.chat.filter(function(m){return m.q===q}),false)+sayBox('Твой ответ…')}
+function quoteFor(){return tab==="q"&&S.q&&S.q.text?S.q.text:(tab==="t"&&S.td&&S.td.text?S.td.text:"")}
+function viewC(){return (S.chat.length?bubbles(S.chat,true):'<div class="panel mute">Пока тихо. Напишите первое сообщение, а на вопросы можно отвечать прямо под карточкой.</div>')+sayBox('Сообщение…')}
 function viewQ(){
   var cats=C.q.filter(function(c){return okW(c.w)});if(qc>=cats.length)qc=0;
   var h='<div class="chips">'+cats.map(function(c,i){return '<button class="chip'+(i===qc?' on':'')+'" data-a="cat:'+i+'">'+esc(c.n)+'</button>'}).join("")+'</div>';
   h+=S.q&&S.q.text?card('Отвечает: '+(S.q.who===S.you?'ты':nm(S.q.who)),S.q.text):card('Вопросы','Нажмите «Вытянуть вопрос», и карточка появится у обоих');
+  if(S.q&&S.q.text)h+=answers(S.q.text);
   return h+'<button class="btn" data-a="nextq">'+(S.q&&S.q.text?'Следующий вопрос':'Вытянуть вопрос')+'</button>';
 }
 function viewT(){
   var t=S.td||{who:0},mine=t.who===S.you;
-  if(t.text) return card((t.k==="t"?'Правда':'Действие')+' · '+turnTag(t.who),t.text)+'<button class="btn" data-a="tddone">Готово, передать ход</button>';
+  if(t.text) return card((t.k==="t"?'Правда':'Действие')+' · '+turnTag(t.who),t.text)+answers(t.text)+'<button class="btn" data-a="tddone">Готово, передать ход</button>';
   return card(turnTag(t.who),mine?'Правда или действие?':'Ждём, пока '+nm(t.who)+' выберет')+
    '<div class="row"><button class="btn acc" data-a="td:t"'+(mine?'':' disabled')+'>Правда</button><button class="btn acc" data-a="td:d"'+(mine?'':' disabled')+'>Действие</button></div>';
 }
@@ -158,14 +177,25 @@ function viewZ(){
     return '<div class="panel quest"><h3>'+esc(q.t)+'</h3><div class="mute">'+esc(q.d)+'</div><div class="bar"><i style="width:'+Math.round(n/q.s.length*100)+'%"></i></div>'+st+(n===q.s.length?'<div class="res">Квест пройден!</div>':'')+'</div>';
   }).join("");
 }
+function markSeen(){
+  var mx=seen;
+  S.chat.forEach(function(m){var vis=tab==="c"||(tab==="q"&&S.q&&m.q===S.q.text)||(tab==="t"&&S.td&&m.q===S.td.text);if(vis&&m.id>mx)mx=m.id});
+  if(mx!==seen){seen=mx;ls("vd_seen_"+room,String(seen))}
+}
 function render(){
   if(!room)return;
   if(!S){$("#v").innerHTML='<div class="panel">Подключаемся…</div>';return}
   document.documentElement.dataset.mode=S.mode;
-  var body=tab==="q"?viewQ():tab==="t"?viewT():tab==="w"?viewW():viewZ();
+  S.chat=S.chat||[];
+  markSeen();
+  var ci=$("#ci"),val=ci?ci.value:"",foc=!!ci&&document.activeElement===ci;
+  var body=tab==="q"?viewQ():tab==="t"?viewT():tab==="w"?viewW():tab==="c"?viewC():viewZ();
   $("#v").innerHTML=topHTML()+body+'<p><a class="lnk" href="#" data-a="leave">Выйти из комнаты</a></p>';
-  var n=$("#nav");n.hidden=false;
-  n.innerHTML=[["q","💬","Вопросы"],["t","🎭","Правда/действие"],["w","⚖️","Выбор"],["z","🧭","Квесты"]].map(function(x){return '<button data-a="tab:'+x[0]+'" class="'+(tab===x[0]?'on':'')+'"><b>'+x[1]+'</b>'+x[2]+'</button>'}).join("");
+  var c2=$("#ci");if(c2){c2.value=val;if(foc){c2.focus();try{c2.setSelectionRange(val.length,val.length)}catch(e){}}}
+  var un=S.chat.filter(function(m){return m.id>seen&&m.s!==S.you}).length;
+  var n=$("#nav");n.hidden=!!(document.activeElement&&document.activeElement.id==="ci");
+  n.innerHTML=[["q","💬","Вопросы"],["t","🎭","Правда"],["w","⚖️","Выбор"],["z","🧭","Квесты"],["c","💭","Чат"]].map(function(x){return '<button data-a="tab:'+x[0]+'" class="'+(tab===x[0]?'on':'')+'"><b>'+x[1]+(x[0]==="c"&&un?'<i class="bd">'+un+'</i>':'')+'</b>'+x[2]+'</button>'}).join("");
+  if(tab==="c")window.scrollTo(0,document.body.scrollHeight);
 }
 
 /* ---------- действия ---------- */
@@ -184,6 +214,7 @@ var A={
   join:function(){var c=($("#cd").value||"").trim().toUpperCase();if(c.length>=4){saveName();connect(c)}},
   invite:invite,copy:copyCode,
   leave:function(){room=null;ls("vd_room",null);if(ws){ws.onclose=null;ws.close()}S=null;lobby()},
+  say:function(){var i=$("#ci");if(!i)return;var x=i.value.trim();if(!x)return;send({t:"chat",text:x,q:quoteFor()});i.value="";i.focus()},
   tab:function(v){tab=v;render()},
   mode:function(v){patch({mode:v})},
   hotask:function(){gate=true;render()},hotno:function(){gate=false;render()},
@@ -200,6 +231,10 @@ document.addEventListener("click",function(e){
   var b=e.target.closest("[data-a]");if(!b||b.disabled)return;
   e.preventDefault();var p=b.dataset.a.split(":"),f=A[p[0]];if(f)f(p.slice(1).join(":"));
 });
+
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="ci"){e.preventDefault();A.say()}});
+document.addEventListener("focusin",function(e){if(e.target&&e.target.id==="ci")$("#nav").hidden=true});
+document.addEventListener("focusout",function(e){if(e.target&&e.target.id==="ci")setTimeout(function(){if(room&&S&&!(document.activeElement&&document.activeElement.id==="ci"))$("#nav").hidden=false},200)});
 
 /* ---------- старт ---------- */
 theme();
