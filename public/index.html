@@ -69,11 +69,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .hotbtn.on{background:var(--acc);color:var(--accInk);border-style:solid}
 .gate{margin-top:8px;background:var(--surf);border:1px solid var(--acc);border-radius:16px;padding:14px}
 .gate p{margin:0;font-size:14px}
+.onl{display:block;text-align:center;margin:0 0 12px;padding:12px;border-radius:14px;background:var(--acc,#9b83ff);color:var(--accInk,#16132a);font:700 15px Onest,system-ui,sans-serif;text-decoration:none}
 </style>
 </head>
 <body>
 <div class="app">
   <h1>Вдвоём</h1>
+<a class="onl" href="room">👫 Играть с двух телефонов</a>
   <div class="seg" id="aud" role="group" aria-label="Для кого"><button data-a="f">Для друзей</button><button data-a="p">Для пары</button></div>
   <div class="names"><input id="n1" placeholder="Имя 1" maxlength="16" aria-label="Имя первого игрока"><input id="n2" placeholder="Имя 2" maxlength="16" aria-label="Имя второго игрока"></div>
   <div id="hot"></div>
